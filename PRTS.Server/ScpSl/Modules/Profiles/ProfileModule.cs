@@ -9,6 +9,7 @@ using PRTS.Extensions;
 using PRTS.Profiles.Objects;
 
 using NiveraAPI.Extensions;
+using NiveraAPI.IO.Storage;
 using PRTS.Levels.Rewards.ScpSl;
 
 namespace PRTS.ScpSl.Modules.Profiles;
@@ -73,6 +74,132 @@ public class ProfileModule : ScpSlModule
     }
 
     /// <summary>
+    /// Executes a server command to update the custom data associated with a user profile.
+    /// </summary>
+    /// <param name="reader">The <see cref="ByteReader"/> used to read the user ID, data key, and data value from the incoming data stream.</param>
+    /// <param name="writer">The <see cref="ByteWriter"/> used to write the result of the operation back to the client.</param>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when the user ID retrieved from the <paramref name="reader"/> is null or empty.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// Thrown when the user ID does not conform to the expected format (e.g., "ID@type") during profile retrieval.
+    /// </exception>
+    [ServerCmd(true)]
+    public void CmdSetCustomData(ByteReader reader, ByteWriter writer)
+    {
+        var userId = reader.ReadString();
+        
+        var dataKey = reader.ReadString();
+        var dataValue = reader.ReadString();
+        
+        if (!ProfileManager.TryGetProfileByUserId(userId, out var profile))
+        {
+            Log.Warn($"Could not SET custom data for user &3{userId}&r!");
+            
+            writer.WriteBool(false);
+        }
+        else
+        {
+            profile.Value.CustomData.TryRemove(dataKey, out _);
+            profile.Value.CustomData.TryAdd(dataKey, dataValue);
+
+            profile.IsDirty = true;
+            
+            writer.WriteBool(true);
+            
+            Log.Debug($"Changed custom data &3{dataKey}&r in profile &6{profile.Value.UserId}&r to &3{dataValue}&r");
+        }
+    }
+
+    /// <summary>
+    /// Executes a server command to retrieve custom data associated with a user profile.
+    /// </summary>
+    /// <param name="reader">An instance of <see cref="ByteReader"/> used to read the user ID and data key.</param>
+    /// <param name="writer">An instance of <see cref="ByteWriter"/> used to write the result of the operation and retrieved data, if available.</param>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when the user ID retrieved from <paramref name="reader"/> is null or empty.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// Thrown when the user ID retrieved from <paramref name="reader"/> is not in a valid format.
+    /// </exception>
+    [ServerCmd(true)]
+    public void CmdGetCustomData(ByteReader reader, ByteWriter writer)
+    {
+        var userId = reader.ReadString();
+        var dataKey = reader.ReadString();
+
+        if (!ProfileManager.TryGetProfileByUserId(userId, out var profile))
+        {
+            Log.Warn($"Could not GET custom data for user &3{userId}&r!");
+            
+            writer.WriteBool(false);
+        }
+        else
+        {
+            writer.WriteBool(true);
+
+            if (profile.Value.CustomData.TryGetValue(dataKey, out var value))
+            {
+                Log.Debug($"Retrieved custom data &3{dataKey}&r in profile &6{profile.Value.UserId}&r: &3{value}&r");
+                
+                writer.WriteBool(true);
+                writer.WriteString(value);
+            }
+            else
+            {
+                Log.Warn($"Could not GET custom data &3{dataKey}&r in profile &6{profile.Value.UserId}&r!");
+                
+                writer.WriteBool(false);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Retrieves all custom data entries associated with a specific key from all profiles.
+    /// </summary>
+    /// <param name="reader">An instance of <see cref="ByteReader"/> to read the custom data key.</param>
+    /// <param name="writer">An instance of <see cref="ByteWriter"/> to write the retrieved custom data.</param>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown if the <paramref name="reader"/> or <paramref name="writer"/> is null,
+    /// or if the custom data key read from the <paramref name="reader"/> is null or empty.
+    /// </exception>
+    /// <remarks>
+    /// This method iterates over all profiles, checks if a specified custom data key exists,
+    /// and collects corresponding values into a dictionary, which is then serialized and written to the writer.
+    /// </remarks>
+    [ServerCmd(true)]
+    public void CmdGetAllCustomData(ByteReader reader, ByteWriter writer)
+    {
+        var dataDict = new List<(string ProfileId, string UserId, ulong DiscordId, string Nickname, string Address, Dictionary<string, string> CustomData)>();
+
+        foreach (var profile in ProfileManager.Profiles.Values)
+        {
+            if (profile.Value is not StorageValue<ProfileInfo> profileValue)
+                continue;
+
+            if (profileValue.Value.CustomData.Count < 1)
+                continue;
+
+            if (string.IsNullOrEmpty(profileValue.Value.UserId))
+                continue;
+
+            dataDict.Add((profileValue.Value.Id, profileValue.Value.UserId, profileValue.Value.DiscordId, profileValue.Value.GetNickname(), profileValue.Value.GetAddress(), profileValue.Value.CustomData.ToDictionary(KeyValuePair => KeyValuePair.Key, KeyValuePair => KeyValuePair.Value)));
+        }
+        
+        writer.WriteInt32(dataDict.Count);
+
+        foreach (var kvp in dataDict)
+        {
+            writer.WriteString(kvp.ProfileId);
+            writer.WriteString(kvp.UserId);
+            writer.WriteUInt64(kvp.DiscordId);
+            writer.WriteString(kvp.Nickname);
+            writer.WriteString(kvp.Address);
+            writer.WriteDictionary(kvp.CustomData);
+        }
+    }
+
+    /// <summary>
     /// Ends a user session by marking it as completed in the server's profile management system.
     /// </summary>
     [ServerCmd]
@@ -134,7 +261,7 @@ public class ProfileModule : ScpSlModule
 
         writer.WriteBool(true);
 
-        ProfileSerialization.SerializeProfile(writer, profile.Value, false);
+        ProfileSerialization.SerializeProfile(writer, profile.Value);
     }
 
     /// <summary>
@@ -153,13 +280,16 @@ public class ProfileModule : ScpSlModule
             if (roles == null || roles.Count < 1)
                 return;
             
-            var syncRoles = RoleSyncRoles.GetRoles(roles, discordId);
+            var syncRoles = RoleSyncRoles.GetRoles(Server.ServerAlias, roles, discordId);
             
             if (syncRoles == null || syncRoles.Length < 1)
                 return;
             
             CallRpcSetRoles(userId, syncRoles);
         }
+
+        if (string.IsNullOrWhiteSpace(userId))
+            return;
         
         var profile = ProfileManager.AddOrUpdateProfile(userId, userNick, userIp);
 
@@ -169,6 +299,7 @@ public class ProfileModule : ScpSlModule
             var session = new ProfileSession
             {
                 Id = sessionId,
+                Server = Server.ServerAlias,
                 Started = DateTime.UtcNow
             };
 

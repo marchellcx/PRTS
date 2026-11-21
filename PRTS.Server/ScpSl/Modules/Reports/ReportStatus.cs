@@ -18,5 +18,10 @@ public enum ReportStatus
     /// <summary>
     /// The report is pending.
     /// </summary>
-    Waiting
+    Waiting,
+    
+    /// <summary>
+    /// The report has timed out.
+    /// </summary>
+    TimedOut
 }

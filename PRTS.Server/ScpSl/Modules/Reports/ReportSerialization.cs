@@ -12,6 +12,7 @@ public static class ReportSerialization
     /// </summary>
     /// <param name="writer">The <see cref="ByteWriter"/> instance to write the serialized data to.</param>
     /// <param name="info">The <see cref="ReportInfo"/> object containing the data to serialize.</param>
+    [Serializer]
     public static void SerializeReportInfo(ByteWriter writer, ReportInfo info)
     {
         writer.WriteString(info.Id);
@@ -39,6 +40,7 @@ public static class ReportSerialization
     /// </summary>
     /// <param name="reader">The <see cref="ByteReader"/> to read serialized data from.</param>
     /// <returns>A new instance of <see cref="ReportInfo"/> with the deserialized data.</returns>
+    [Serializer]
     public static ReportInfo DeserializeReportInfo(ByteReader reader)
     {
         var info = new ReportInfo();

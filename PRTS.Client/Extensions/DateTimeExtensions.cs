@@ -23,6 +23,7 @@ public static class DateTimeExtensions
         "července",
         "září",
         "října",
+        "srpna",
         "listopadu",
         "prosince"
     ];

@@ -1,5 +1,8 @@
+using System.Collections.Concurrent;
+
 using NiveraAPI.Logs;
 using NiveraAPI.Utilities;
+using NiveraAPI.Extensions;
 
 namespace PRTS;
 
@@ -8,7 +11,14 @@ namespace PRTS;
 /// </summary>
 public static class Utils
 {
-    private static volatile LogSink log = LogManager.GetSource("Core", "Utils");
+    private static volatile ConcurrentDictionary<string, LogSink> logs = new();
+    
+    /// <summary>
+    /// A logging sink used for capturing and handling log events related to core utilities.
+    /// Provides methods for recording informational, warning, error, and debug messages
+    /// throughout the application.
+    /// </summary>
+    public static volatile LogSink Log = LogManager.GetSource("Core", "Utils");
 
     /// <summary>
     /// Tries to parse a date range from the given input string. The input can be in the following formats:
@@ -188,7 +198,7 @@ public static class Utils
     /// <param name="msg">The message to log, which can be any object that provides relevant information.</param>
     public static void Info(string source, object msg)
     {
-        log.Info(source, msg);
+        GetSinkForSource(source).Info(source, msg);
     }
 
     /// <summary>
@@ -198,7 +208,7 @@ public static class Utils
     /// <param name="msg">The message to log, which can be any object that provides relevant information.</param>
     public static void Warn(string source, object msg)
     {
-        log.Warn(source, msg);
+        GetSinkForSource(source).Warn(source, msg);
     }
 
     /// <summary>
@@ -208,7 +218,7 @@ public static class Utils
     /// <param name="msg">The message to log, which can be any object that provides relevant information.</param>
     public static void Error(string source, object msg)
     {
-        log.Error(source, msg);
+        GetSinkForSource(source).Error(source, msg);
     }
 
     /// <summary>
@@ -218,6 +228,19 @@ public static class Utils
     /// <param name="msg">The message to log, which can be any object that provides relevant information.</param>
     public static void Debug(string source, object msg)
     {
-        log.Debug(source, msg);
+        GetSinkForSource(source).Debug(source, msg);
+    }
+
+    private static LogSink GetSinkForSource(string source)
+    {
+        if (string.IsNullOrWhiteSpace(source))
+            throw new ArgumentException("Source cannot be null or whitespace.", nameof(source));
+        
+        if (!logs.TryGetValue(source, out var sink))
+            logs.TryAdd(source, sink = source.TrySplit('/', true, 2, out var parts) 
+                                                                    ? LogManager.GetSource(parts[0], parts[1])
+                                                                    : LogManager.GetSource("PRTS", source));
+        
+        return sink;
     }
 }

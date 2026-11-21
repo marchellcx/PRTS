@@ -39,6 +39,18 @@ public static class ScpSlManager
     };
 
     /// <summary>
+    /// A dictionary that maps alias names to their corresponding SCP:SL server identifiers.
+    /// This property is used to provide user-friendly or shorthand names for servers,
+    /// simplifying their identification and interaction within the system.
+    /// </summary>
+    [Config("scp-sl", "aliases", "A list of aliases for SCP:SL servers.")]
+    public static Dictionary<string, string> Aliases { get; set; } = new()
+    {
+        { "server1", "Server #1" },
+        { "serverRp", "Server #RP" }
+    };
+
+    /// <summary>
     /// A static property that contains a collection of all registered modules in the system.
     /// Each module must inherit from <see cref="ScpSlModule"/> and is dynamically discovered
     /// and registered using the <see cref="ScpSlManager.RegisterModules(Assembly)"/> method.

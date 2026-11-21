@@ -1,5 +1,5 @@
 using System.Collections.Concurrent;
-
+using Discord;
 using PRTS.Staff;
 
 namespace PRTS.Profiles.Objects;
@@ -163,6 +163,18 @@ public class ProfileInfo
     }
 
     /// <summary>
+    /// Gets the Discord mention for the user when a Discord ID is configured; otherwise, gets the nickname.
+    /// </summary>
+    /// <returns>The Discord user mention or the nickname.</returns>
+    public string GetMentionOrNickname()
+    {
+        if (DiscordId != 0)
+            return MentionUtils.MentionUser(DiscordId);
+
+        return GetNickname();
+    }
+
+    /// <summary>
     /// Retrieves the address associated with the profile, returning the first address
     /// if multiple are available, or a default value if no addresses are set.
     /// </summary>
@@ -259,12 +271,15 @@ public class ProfileInfo
     /// A <see cref="TimeSpan"/> representing the total duration of all valid sessions
     /// in the profile. Returns a zero timespan if there are no valid sessions.
     /// </returns>
-    public TimeSpan GetTotalPlaytime()
+    public TimeSpan GetTotalPlaytime(string? server)
     {
         var total = TimeSpan.Zero;
 
         foreach (var kvp in Sessions)
         {
+            if (server != null && kvp.Value.Server != server)
+                continue;
+            
             if (kvp.Value.Started == DateTime.MinValue || kvp.Value.Ended == DateTime.MinValue)
                 continue;
 
@@ -287,17 +302,21 @@ public class ProfileInfo
     /// <param name="end">
     /// The ending date and time of the range to filter sessions.
     /// </param>
+    /// <param name="server">The server to filter sessions by.</param>
     /// <returns>
     /// A <see cref="TimeSpan"/> representing the total duration of all valid sessions
     /// within the specified time range. Returns a zero timespan if there are no valid sessions
     /// in the range or if the inputs are invalid.
     /// </returns>
-    public TimeSpan GetTotalPlaytime(DateTime start, DateTime end)
+    public TimeSpan GetTotalPlaytime(string? server, DateTime start, DateTime end)
     {
         var total = TimeSpan.Zero;
 
         foreach (var kvp in Sessions)
         {
+            if (server != null && kvp.Value.Server != server)
+                continue;
+
             if (kvp.Value.Started == DateTime.MinValue || kvp.Value.Ended == DateTime.MinValue)
                 continue;
             
@@ -312,23 +331,36 @@ public class ProfileInfo
 
         return total;
     }
-    
+
     /// <summary>
-    /// Calculates the total playtime for a specific session, identified by its session ID,
-    /// considering only sessions with valid start and end times.
+    /// Calculates the total playtime for each server based on the user's profile sessions.
     /// </summary>
-    /// <param name="sessionId">
-    /// The unique identifier of the session for which the playtime is to be calculated.
-    /// </param>
     /// <returns>
-    /// A <see cref="TimeSpan"/> representing the duration of the specified session.
-    /// Returns a zero timespan if the session ID does not exist or the session has invalid start or end times.
+    /// A dictionary where the keys are server names and the values are the total playtime on each server.
+    /// If a session does not have a specified server, its playtime is aggregated under an empty string key.
     /// </returns>
-    public TimeSpan GetTotalPlaytime(string sessionId)
+    public Dictionary<string, TimeSpan> PlayTimeByServer()
     {
-        if (Sessions.TryGetValue(sessionId, out var session))
-            return session.Ended - session.Started;
+        var dict = new Dictionary<string, TimeSpan>();
         
-        return TimeSpan.Zero;   
+        foreach (var session in Sessions.Values)
+        {
+            if (string.IsNullOrWhiteSpace(session.Server))
+            {
+                if (!dict.ContainsKey(string.Empty))
+                    dict[string.Empty] = TimeSpan.Zero;
+
+                dict[string.Empty] += session.Ended - session.Started;
+            }
+            else
+            {
+                if (!dict.ContainsKey(session.Server))
+                    dict[session.Server] = TimeSpan.Zero;
+
+                dict[session.Server] += session.Ended - session.Started;
+            }
+        }
+
+        return dict;
     }
 }

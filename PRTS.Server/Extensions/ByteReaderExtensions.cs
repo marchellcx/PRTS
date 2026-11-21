@@ -51,8 +51,7 @@ public static class ByteReaderExtensions
     /// <param name="target">The ConcurrentDictionary to populate with the read key-value pairs.</param>
     /// <typeparam name="TKey">The type of the keys in the dictionary.</typeparam>
     /// <typeparam name="TValue">The type of the values in the dictionary.</typeparam>
-    public static void ReadIntoConcurrentDictionary<TKey, TValue>(this ByteReader reader,
-        ConcurrentDictionary<TKey, TValue> target)
+    public static void ReadIntoConcurrentDictionary<TKey, TValue>(this ByteReader reader, ConcurrentDictionary<TKey, TValue> target)
     {
         target.Clear();
         
@@ -63,7 +62,8 @@ public static class ByteReaderExtensions
             var key = reader.Read<TKey>();
             var value = reader.Read<TValue>();
             
-            target.TryAdd(key, value);
+            if (key != null)
+                target.TryAdd(key, value);
         }
     }
 }

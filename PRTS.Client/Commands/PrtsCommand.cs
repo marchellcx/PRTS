@@ -1,6 +1,10 @@
+using LabExtended.API;
+
 using LabExtended.Commands;
 using LabExtended.Commands.Attributes;
 using LabExtended.Commands.Interfaces;
+
+using PRTS.Client.Sitrep.TeamKills;
 
 namespace PRTS.Commands;
 
@@ -23,6 +27,15 @@ public class PrtsCommand : CommandBase, IServerSideCommand
     {
         Network.Reconnect();
         
-        Ok($"Started reconnection.");
+        Ok("Started reconnection.");
+    }
+
+    [CommandOverload("dummytk", "Dummy teamkill.", null)]
+    private void DummyTk([CommandParameter("Target", "The player to be teamkilled.")] ExPlayer target)
+    {
+        if (TeamKillModule.PostDummyTeamKill(Sender, target))
+            Ok("Dummy teamkill posted.");
+        else
+            Fail("Could not post dummy teamkill.");
     }
 }

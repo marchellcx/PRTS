@@ -13,7 +13,12 @@ using PRTS.Database.Attributes;
 using PRTS.Database.Serializers;
 
 using PRTS.Profiles.Objects;
+
 using PRTS.Database;
+
+using PRTS.Levels;
+using PRTS.Levels.Properties;
+using NiveraAPI.IO.Configs;
 
 namespace PRTS.Profiles;
 
@@ -39,6 +44,12 @@ public static class ProfileManager
     /// </summary>
     [DbStorage("player-profiles", typeof(ByteReaderWriterSerializer<ProfileInfo>))]
     public static volatile StorageDirectory Profiles;
+
+    /// <summary>
+    /// Gets or sets the keys of hidden custom data.
+    /// </summary>
+    [Config("profiles", "hidden-custom-data", "Sets the list of hidden custom data keys")]
+    public static volatile string[] HiddenCustomData = [];
 
     /// <summary>
     /// Gets the dictionary of custom properties associated with profiles.
@@ -790,6 +801,148 @@ public static class ProfileManager
         }
     }
 
+    public static void ResetProfiles()
+    {
+        log.Warn("Resetting all profiles!");
+
+        var savedProfiles = new List<(
+            string UserId, 
+            ulong DiscordId, 
+            int Experience,
+            KeyValuePair<string, string>[] CustomData)>();
+
+        foreach (var kvp in Profiles.Values)
+        {
+            if (kvp.Value is not StorageValue<ProfileInfo> castValue)
+                continue;
+
+            if (!string.IsNullOrWhiteSpace(castValue.Value.UserId) && (castValue.Value.UserId == "PrtsProfile" || castValue.Value.UserId == "SERVER"))
+                continue;
+
+            if (!string.IsNullOrWhiteSpace(castValue.Value.UserId) || castValue.Value.DiscordId != 0)
+            {
+                if (castValue.Value.TryGetProperty<LevelDataProperty>(LevelManager.DataPropertyName, out var levelData))
+                {
+                    savedProfiles.Add((castValue.Value.UserId, castValue.Value.DiscordId, levelData.Experience, castValue.Value.CustomData.ToArray()));
+                }
+                else
+                {
+                    savedProfiles.Add((castValue.Value.UserId, castValue.Value.DiscordId, 0, castValue.Value.CustomData.ToArray()));
+                }
+            }
+        }
+
+        log.Info($"Preserving {savedProfiles.Count} profiles!");
+
+        Profiles.ClearValues(true);
+
+        foreach (var kvp in savedProfiles)
+        {
+            var profile = new ProfileInfo
+            {
+                Id = DbManager.NewId,
+
+                UserId = kvp.UserId,
+                DiscordId = kvp.DiscordId,
+
+                CreatedAt = DateTime.UtcNow,
+                LastLogin = DateTime.UtcNow,
+                ModifiedAt = DateTime.UtcNow
+            };
+
+            profile.CustomData.AddRange(kvp.CustomData);
+
+            var storageValue = Profiles.AddStorageValue(profile.Id, () => profile);
+
+            if (kvp.Experience != 0)
+            {
+                var levelProperty = storageValue.GetOrAddProperty<LevelDataProperty>(LevelManager.DataPropertyName);
+
+                levelProperty.Experience = kvp.Experience;
+            }
+
+            log.Info($"Preserved profile &3{profile.UserId}&r (&6{profile.DiscordId}&r) - &6{kvp.Experience} XP&r!");
+        }
+    }
+
+    private static void EnsurePrtsProfile()
+    {
+        if (!TryGetProfile(x => x.UserId == "PrtsProfile", out var prtsProfile))
+        {
+            var profile = new ProfileInfo
+            {
+                Id = DbManager.NewId,
+                UserId = "PrtsProfile",
+
+                CreatedAt = DateTime.UtcNow,
+                LastLogin = DateTime.UtcNow,
+                ModifiedAt = DateTime.UtcNow
+            };
+
+            profile.Nicknames.TryAdd("PRTS", profile.ModifiedAt);
+            profile.Addresses.TryAdd("0.0.0.0", profile.ModifiedAt);
+
+            Profiles.AddStorageValue(profile.Id, () => profile);
+
+            log.Debug($"Created new profile for PRTS &3{profile.Id}&r!");
+        }
+        else
+        {
+            prtsProfile.Value.LastLogin = DateTime.UtcNow;
+            prtsProfile.Value.ModifiedAt = DateTime.UtcNow;
+
+            prtsProfile.IsDirty = true;
+
+            log.Debug($"Found existing profile for PRTS &3{prtsProfile.Value.Id}&r!");
+        }
+    }
+    
+    private static void EnsureServerProfile()
+    {
+        if (!TryGetProfile(x => x.UserId == "SERVER", out var serverProfile))
+        {
+            var profile = new ProfileInfo
+            {
+                Id = DbManager.NewId,
+                UserId = "SERVER",
+
+                CreatedAt = DateTime.UtcNow,
+                LastLogin = DateTime.UtcNow,
+                ModifiedAt = DateTime.UtcNow
+            };
+
+            profile.Nicknames.TryAdd("SERVER", profile.ModifiedAt);
+            profile.Addresses.TryAdd("0.0.0.0", profile.ModifiedAt);
+            
+            Profiles.AddStorageValue(profile.Id, () => profile);
+            
+            log.Debug($"Created new profile for server &3{profile.Id}&r!");
+        }
+        else
+        {
+            serverProfile.Value.LastLogin = DateTime.UtcNow;
+            serverProfile.Value.ModifiedAt = DateTime.UtcNow;
+
+            serverProfile.IsDirty = true;
+            
+            log.Debug($"Found existing profile for server &3{serverProfile.Value.Id}&r!");
+        }
+    }
+
+    private static void ClearInvalidSessions(StorageValue<ProfileInfo> profile)
+    {
+        foreach (var xvp in profile.Value.Sessions)
+        {
+            if (xvp.Value.Ended == DateTime.MinValue || xvp.Value.Started == DateTime.MinValue)
+            {
+                profile.Value.Sessions.TryRemove(xvp.Key, out _);
+                profile.IsDirty = true;
+
+                log.Warn($"Removed invalid session &1{xvp.Key}&r from profile &3{profile.Value.Id}&r!");
+            }
+        }
+    }
+
     internal static void InvokeEmbedBuilder(ProfileInfo profile, Func<PageBuilder> factory, List<IPageBuilder> builders)
     {
         try
@@ -847,73 +1000,11 @@ public static class ProfileManager
         log.Debug("Loading profiles ..");
 
         if (LibraryLoader.HasArgument("ProfilesReset"))
-        {
-            log.Warn($"Resetting all profiles!");
-
-            var syncedProfiles = new Dictionary<string, ulong>();
-
-            foreach (var kvp in Profiles.Values)
-            {
-                if (kvp.Value is not StorageValue<ProfileInfo> castValue)
-                    continue;
-
-                if (castValue.Value.DiscordId != 0)
-                    syncedProfiles.TryAdd(castValue.Value.UserId, castValue.Value.DiscordId);
-            }
-
-            log.Info($"Preserving {syncedProfiles.Count} profiles!");
-
-            Profiles.ClearValues(true);
-
-            foreach (var kvp in syncedProfiles)
-            {
-                var profile = new ProfileInfo
-                {
-                    Id = DbManager.NewId,
-
-                    UserId = kvp.Key,
-                    DiscordId = kvp.Value,
-
-                    CreatedAt = DateTime.UtcNow,
-                    LastLogin = DateTime.UtcNow,
-                    ModifiedAt = DateTime.UtcNow
-                };
-
-                Profiles.AddStorageValue(profile.Id, () => profile);
-
-                log.Info($"Preserved profile &3{profile.UserId}&r (&6{profile.DiscordId}&r)!");
-            }
-        }
+            ResetProfiles();
         
-        if (!TryGetProfile(x => x.UserId == "SERVER", out var serverProfile))
-        {
-            var profile = new ProfileInfo
-            {
-                Id = DbManager.NewId,
-                UserId = "SERVER",
+        EnsurePrtsProfile();
+        EnsureServerProfile();
 
-                CreatedAt = DateTime.UtcNow,
-                LastLogin = DateTime.UtcNow,
-                ModifiedAt = DateTime.UtcNow
-            };
-
-            profile.Nicknames.TryAdd("SERVER", profile.ModifiedAt);
-            profile.Addresses.TryAdd("0.0.0.0", profile.ModifiedAt);
-            
-            Profiles.AddStorageValue(profile.Id, () => profile);
-            
-            log.Debug($"Created new profile for server &3{profile.Id}&r!");
-        }
-        else
-        {
-            serverProfile.Value.LastLogin = DateTime.UtcNow;
-            serverProfile.Value.ModifiedAt = DateTime.UtcNow;
-
-            serverProfile.IsDirty = true;
-            
-            log.Debug($"Found existing profile for server &3{serverProfile.Value.Id}&r!");
-        }
-        
         log.Debug("Loading profile properties ..");
 
         string? removeProperty = null;
@@ -941,16 +1032,7 @@ public static class ProfileManager
             }
             else
             {
-                foreach (var xvp in castValue.Value.Sessions)
-                {
-                    if (xvp.Value.Ended == DateTime.MinValue || xvp.Value.Started == DateTime.MinValue)
-                    {
-                        castValue.Value.Sessions.TryRemove(xvp.Key, out _);
-                        castValue.IsDirty = true;
-
-                        log.Warn($"Removed invalid session &1{xvp.Key}&r from profile &3{castValue.Value.Id}&r!");
-                    }
-                }
+                ClearInvalidSessions(castValue);
             }
             
             foreach (var propertyKvp in castValue.Value.PropertyValues)
@@ -999,6 +1081,15 @@ public static class ProfileManager
                     castValue.Value.Properties.TryRemove(propertyKvp.Key, out _);
                 }
             }
+        }
+
+        if (LibraryLoader.HasArgument("ProfilesSaveAll"))
+        {
+            log.Info("Saving all profiles ..");
+            
+            Profiles.SaveAll();
+            
+            log.Info("Saved all profiles!");
         }
 
         LibraryUpdate.Register(OnUpdate);

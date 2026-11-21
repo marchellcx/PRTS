@@ -1411,7 +1411,7 @@ public class ScpSlMonitor
                 var result = LevelManager.ResetXp(player.Value.UserId, $"Resetováno uživatelem {response.User.Username} ({response.User.Id})");
                 var level = LevelManager.GetLevelForXp(levelProperty.Experience);
 
-                builder.AppendLine($"- {(result ? ":white_check_mark:" : ":x:")} {player.Value.Nick} ({player.Value.UserId}): {result} (Level: {level} [{levelProperty.Experience} XP])");
+                builder.AppendLine($"- {(result ? ":white_check_mark:" : ":x:")} {player.Value.Nick} ({player.Value.UserId}): {result} (Level: {level.Level} [{levelProperty.Experience} XP])");
             }
 
             await response.RespondAsync(builder.ToString(), ephemeral: true);

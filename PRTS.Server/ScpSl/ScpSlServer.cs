@@ -24,6 +24,7 @@ using PRTS.ScpSl.Modules.Punishments;
 
 using System.Diagnostics;
 using System.Collections.Concurrent;
+using PRTS.CommandLog;
 
 namespace PRTS.ScpSl;
 
@@ -37,7 +38,7 @@ public class ScpSlServer : Entity, IScpSlLatencyProvider
     /// Gets or sets a dictionary that maps channel aliases to their corresponding IDs. This allows for easy reference and management of channels within the SCP:SL server context.
     /// </summary>
     [Config("scp-sl", "channel-aliases", "A dictionary mapping channel aliases to their corresponding IDs.")]
-    public static Dictionary<string, ulong> ChannelAliases { get; set; } = new();
+    public static volatile Dictionary<string, ulong> ChannelAliases = new();
 
     /// <summary>
     /// Event triggered when the server has been destroyed, providing the destroyed <see cref="ScpSlServer"/> instance.
@@ -590,10 +591,6 @@ public class ScpSlServer : Entity, IScpSlLatencyProvider
 
                 DiscordBot?.UpdatePlayerCount(0, maxPlayers);
             }
-            else
-            {
-                return;
-            }
         }
         else
         {
@@ -651,6 +648,22 @@ public class ScpSlServer : Entity, IScpSlLatencyProvider
         }
 
         DiscordBot.QueueTextMessage(channelId, messageContent);
+    }
+
+    /// <summary>
+    /// Logs a command executed on the server by reading details from the provided data stream.
+    /// The method parses the user ID, command, and response from the reader, and records the information
+    /// in the command log for diagnostic or auditing purposes.
+    /// </summary>
+    /// <param name="reader">The data stream containing user ID, command, and response information associated with the server command.</param>
+    [ServerCmd]
+    public void CmdLogCommand(ByteReader reader)
+    {
+        var userId = reader.ReadString();
+        var command = reader.ReadString();
+        var response = reader.ReadString();
+        
+        CommandLogProperty.LogServerCommand(userId, ServerAlias, command, response);
     }
 
     /// <summary>

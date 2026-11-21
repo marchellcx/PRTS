@@ -232,7 +232,8 @@ public static class LevelLeaderboard
 
         var leaderboard = GenerateLeaderboard(LeaderboardSize);
 
-        if (leaderboard.Count != cachedLeaderboard.Count)
+        if (leaderboard.Count != cachedLeaderboard.Count
+            || !leaderboard.SequenceEqual(cachedLeaderboard))
         {
             cachedLeaderboard = leaderboard;
             return true;
@@ -286,9 +287,9 @@ public static class LevelLeaderboard
 
                 await LeaderboardMessage.Message?.ModifyAsync(msg => msg.Embed = embedBuilder.Build());
             }
-            catch (Exception ex)
+            catch 
             {
-                log.Error(ex);
+                // ignored
             }
         }
     }

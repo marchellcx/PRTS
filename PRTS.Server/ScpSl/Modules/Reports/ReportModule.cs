@@ -10,6 +10,7 @@ using NiveraAPI.IO.Serialization;
 using NiveraAPI.IO.Network.Entities.Attributes;
 using NiveraAPI.Pooling;
 using NiveraAPI.Utilities;
+using PRTS.Core.Attributes;
 using PRTS.Database;
 using PRTS.Database.Attributes;
 using PRTS.Database.Serializers;
@@ -29,20 +30,39 @@ namespace PRTS.ScpSl.Modules.Reports;
 [ClientType("PRTS.Client.Reports.ReportModule")]
 public class ReportModule : ScpSlModule
 {
+    /// <summary>
+    /// Represents a communication channel for handling report-related data.
+    /// </summary>
+    public class ReportChannel
+    {
+        /// <summary>
+        /// The unique identifier of the channel used for specific report-related operations.
+        /// </summary>
+        public ulong ChannelId { get; set; } = 0;
+
+        /// <summary>
+        /// The content of the report message associated with a specific report channel.
+        /// </summary>
+        public string? Message { get; set; } = string.Empty;
+    }
+    
     [IndexField] private static ushort rpc_RpcReportRejected;
     [IndexField] private static ushort rpc_RpcReportResolved;
 
     /// <summary>
-    /// The ID of the channel where reports will be posted.
+    /// The channels where reports will be posted.
     /// </summary>
-    [Config("reports", "channel-id", "The ID of the channel where reports will be posted.")]
-    public static ulong ReportChannelId { get; set; } = 0;
+    [Config("reports", "channels", "Channels that reports will be posted in.")]
+    public static Dictionary<string, ReportChannel> ReportChannels { get; set; } = new()
+    {
+        { "example", new() }
+    };
 
     /// <summary>
-    /// The ID of the role to ping when a report is submitted.
+    /// The timeout duration, in seconds, for submitting reports.
     /// </summary>
-    [Config("reports", "role-ping-id", "The ID of the role to ping when a report is submitted.")]
-    public static ulong ReportRolePingId { get; set; } = 0;
+    [Config("reports", "timeout", "The timeout in seconds for report submission.")]
+    public static volatile int ReportTimeout = 300;
 
     /// <summary>
     /// The directory containing the player reports.
@@ -406,7 +426,7 @@ public class ReportModule : ScpSlModule
         var reason = reader.ReadString();       
         
         Log.Info($"Submitting report for &1{reportedId}&r by &1{reporterId}&r: &1{reason}&r");
-        
+
         if (!ProfileManager.TryGetProfileByUserId(reporterId, out var reporterProfile))
         {
             Log.Error($"Could not find profile for reporter &1{reporterId}&r");
@@ -443,27 +463,30 @@ public class ReportModule : ScpSlModule
         };
 
         var value = Reports.AddStorageValue(report.Id, () => report);
-        
-        Log.Info($"Posting report &3{report.Id}&r to Discord channel &3{ReportChannelId}&r");
-        
-        Task.Run(async () => await PostReportAsync(report, reporterProfile.Value, reportedProfile.Value)).ContinueOnMainThread(msg =>
+
+        if (ReportChannels.TryGetValue(Server.ServerAlias, out var channel))
         {
-            if (msg != null)
+            Log.Info($"Posting report &3{report.Id}&r to Discord channel &3{channel.ChannelId}&r");
+            
+            Task.Run(async () => await PostReportAsync(channel, report, reporterProfile.Value, reportedProfile.Value)).ContinueOnMainThread(msg =>
             {
-                var cachedId = $"ReportMessage_{report.Id}";
+                if (msg != null)
+                {
+                    var cachedId = $"ReportMessage_{report.Id}";
 
-                msg.CacheMessage(cachedId);
+                    msg.CacheMessage(cachedId);
 
-                report.CachedMessageId = cachedId;
+                    report.CachedMessageId = cachedId;
 
-                value.IsDirty = true;
-            }
-            else
-            {
-                Log.Error($"Failed to post report to Discord channel &3{ReportChannelId}&r");
-            }
-        });
-        
+                    value.IsDirty = true;
+                }
+                else
+                {
+                    Log.Error($"Failed to post report to Discord channel &3{channel.ChannelId}&r");
+                }
+            });
+        }
+
         Log.Info($"Report &3{report.Id}&r submitted for &1{reportedId}&r by &1{reporterId}&r");
         
         writer.WriteByte((byte)ReportStatus.Waiting);       
@@ -474,7 +497,7 @@ public class ReportModule : ScpSlModule
     /// </summary>
     /// <param name="report">The report information to be posted.</param>
     /// <returns>A task representing the asynchronous operation. The result contains the sent message, or null if the channel could not be found.</returns>
-    public static async Task<RestUserMessage?> PostReportAsync(ReportInfo report, ProfileInfo reporterProfile, ProfileInfo targetProfile)
+    public static async Task<RestUserMessage?> PostReportAsync(ReportChannel reportChannel, ReportInfo report, ProfileInfo reporterProfile, ProfileInfo targetProfile)
     {
         if (MainBotInstance.Instance == null)
         {
@@ -482,11 +505,11 @@ public class ReportModule : ScpSlModule
             return null;
         }
 
-        var channel = await MainBotInstance.Instance.Client.GetChannelAsync(ReportChannelId);
+        var channel = await MainBotInstance.Instance.Client.GetChannelAsync(reportChannel.ChannelId);
 
         if (channel is not SocketTextChannel textChannel)
         {
-            Utils.Error("ReportModule / PostReportAsync", $"Could not find channel with ID &1{ReportChannelId}&r");
+            Utils.Error("ReportModule / PostReportAsync", $"Could not find channel with ID &1{reportChannel.ChannelId}&r");
             return null;
         }
         
@@ -517,13 +540,8 @@ public class ReportModule : ScpSlModule
         comps.WithButton("Hotovo", $"ReportResolved_{report.Id}", ButtonStyle.Success, Emoji.Parse(":white_check_mark:"));
         comps.WithButton("Zamítnout", $"ReportRejected_{report.Id}", ButtonStyle.Danger, Emoji.Parse(":x:"));
 
-        string? message = null;
-
-        if (ReportRolePingId != 0)
-            message = MentionUtils.MentionRole(ReportRolePingId);
-
         return await textChannel.SendMessageAsync(
-            text: message,
+            text: reportChannel.Message,
             embed: embed.Build(), 
             components: comps.Build());       
     }
@@ -577,18 +595,23 @@ public class ReportModule : ScpSlModule
             embed.AddField(":man_police_officer: Administrátor", 
                 $"**ID**: {staffProfile.Id}\n" +
                 $"**Jméno**: {staffProfile.GetNickname()}\n" +
-                $"**Datum**: {report.ResolvedAt.ToString("g")}");
+                $"**Datum**: {report.ResolvedAt.ToLocalTime().ToString("g")}");
 
             if (report.Status == ReportStatus.Resolved)
             {
                 embed.WithTitle(":white_check_mark: | Vyřešený report");
                 embed.WithColor(Color.Green);
             }
-            else
+            else if (report.Status == ReportStatus.Rejected)
             {
                 embed.WithTitle(":x: | Zamítnutý report");
                 embed.WithColor(Color.Red);           
                 embed.AddField(":question: Důvod zamítnutí", $"```{report.StaffResponse}```");
+            }
+            else if (report.Status == ReportStatus.TimedOut)
+            {
+                embed.WithTitle(":hourglass: | Report vypršel");
+                embed.WithColor(Color.DarkOrange);
             }
             
             msg.Components = null;
@@ -635,18 +658,23 @@ public class ReportModule : ScpSlModule
             embed.AddField(":man_police_officer: Administrátor", 
                 $"**ID**: {staffProfile.Id}\n" +
                 $"**Jméno**: {staffProfile.GetNickname()}\n" +
-                $"**Datum**: {report.ResolvedAt.ToString("g")}");
+                $"**Datum**: {report.ResolvedAt.ToLocalTime().ToString("g")}");
 
             if (report.Status == ReportStatus.Resolved)
             {
                 embed.WithTitle(":white_check_mark: | Vyřešený report");
                 embed.WithColor(Color.Green);
             }
-            else
+            else if (report.Status == ReportStatus.Rejected)
             {
                 embed.WithTitle(":x: | Zamítnutý report");
                 embed.WithColor(Color.Red);           
                 embed.AddField(":question: Důvod zamítnutí", $"```{report.StaffResponse}```");
+            }
+            else if (report.Status == ReportStatus.TimedOut)
+            {
+                embed.WithTitle(":hourglass: | Report vypršel");
+                embed.WithColor(Color.DarkOrange);
             }
             
             msg.Components = null;
@@ -798,5 +826,66 @@ public class ReportModule : ScpSlModule
                 }
             });
         }
+    }
+    
+    private static async Task UpdateReportsAsync()
+    {
+        while (true)
+        {
+            await Task.Delay(1000);
+
+            try
+            {
+                if (Reports != null && ReportTimeout > 0)
+                {
+                    foreach (var report in Reports.Values)
+                    {
+                        if (report.Value is not StorageValue<ReportInfo> reportValue)
+                            continue;
+                        
+                        if (reportValue.Value.Status is not ReportStatus.Waiting)
+                            continue;
+                        
+                        if ((DateTime.UtcNow - reportValue.Value.SubmittedAt).TotalSeconds >= ReportTimeout)
+                        {
+                            Utils.Debug("ReportModule / UpdateReportsAsync", $"Report &3{reportValue.Value.Id}&r has timed out!");
+                            
+                            reportValue.Value.Status = ReportStatus.TimedOut;
+                            reportValue.Value.ResolvedAt = DateTime.UtcNow;
+                            
+                            reportValue.IsDirty = true;
+
+                            if (!string.IsNullOrWhiteSpace(reportValue.Value.CachedMessageId)
+                                && CachedDiscordMessageStorage.TryGetMessage(reportValue.Value.CachedMessageId, out var cachedDiscordMessage)
+                                && ProfileManager.TryGetProfileById(reportValue.Value.ReporterId, out var reporterProfile)
+                                && ProfileManager.TryGetProfileById(reportValue.Value.ReportedId, out var reportedProfile)
+                                && ProfileManager.TryGetProfileByUserId("PrtsProfile", out var prtsProfile))
+                            {
+                                if (!cachedDiscordMessage.WasResolved)
+                                    await cachedDiscordMessage.TryResolveAsync(cachedDiscordMessage.GuildId, cachedDiscordMessage.ChannelId, cachedDiscordMessage.MessageId);
+                                
+                                if (cachedDiscordMessage.WasResolved)
+                                    await UpdateReportAsync(reportValue.Value, reporterProfile.Value, reportedProfile.Value, prtsProfile.Value, cachedDiscordMessage.Message!);
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Utils.Error("ReportModule / UpdateReportsAsync", ex);
+            }
+        }
+    }
+
+    private static void OnReady()
+    {
+        Task.Run(UpdateReportsAsync);
+    }
+
+    [Init]
+    private static void Init()
+    {
+        MainBotInstance.Ready += OnReady;
     }
 }

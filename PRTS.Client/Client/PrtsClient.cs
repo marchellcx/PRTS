@@ -1,4 +1,6 @@
-﻿using LabApi.Features.Wrappers;
+﻿using LabApi.Events.Arguments.ServerEvents;
+using LabApi.Events.Handlers;
+using LabApi.Features.Wrappers;
 
 using LabExtended.API;
 using LabExtended.Core;
@@ -36,6 +38,8 @@ public class PrtsClient : Entity
 
         ExRoundEvents.Restarting += OnRestarting;
         ExRoundEvents.WaitingForPlayers += OnWaiting;
+        
+        ServerEvents.CommandExecuted += OnCommand;
     }
 
     /// <summary>
@@ -48,6 +52,9 @@ public class PrtsClient : Entity
     /// </summary>
     [Config("prts", "server-alias", "The alias of the server to connect to.")]
     public static string ServerAlias { get; set; } = "test";
+
+    [Config("prts", "ignored-commands", "A list of commands to ignore.")]
+    public static List<string> IgnoredCommands { get; set; } = new();
 
     /// <summary>
     /// Gets the currently active instance of the <see cref="PrtsClient"/>.
@@ -69,6 +76,7 @@ public class PrtsClient : Entity
     [IndexField] private static ushort cmd_CmdRemovePlayer;
 
     [IndexField] private static ushort cmd_CmdPostMessage;
+    [IndexField] private static ushort cmd_CmdLogCommand;
     [IndexField] private static ushort cmd_CmdReceiveIdentity;
 
     private bool playerListUpdatePaused;
@@ -196,6 +204,24 @@ public class PrtsClient : Entity
         {
             writer.WriteString(channelAlias);
             writer.WriteString(message);
+        });
+    }
+
+    /// <summary>
+    /// Logs a command executed by a player, including the player's user ID,
+    /// the command issued, and the server's response.
+    /// This method sends the necessary data to the server for storage or further processing.
+    /// </summary>
+    /// <param name="userId">The user ID of the player who executed the command.</param>
+    /// <param name="command">The command issued by the player.</param>
+    /// <param name="response">The server's response to the command.</param>
+    public void CallCmdLogCommand(string userId, string command, string response)
+    {
+        SendRemoteCallback(cmd_CmdLogCommand, writer =>
+        {
+            writer.WriteString(userId);
+            writer.WriteString(command);
+            writer.WriteString(response);
         });
     }
 
@@ -414,6 +440,17 @@ public class PrtsClient : Entity
         Network.Prts.CallCmdSyncPlayer(info, FullPlayerSyncFlag);
     }
 
+    private static void OnCommand(CommandExecutedEventArgs args)
+    {
+        if (IgnoredCommands.Contains(args.CommandName.ToLowerInvariant()))
+            return;
+
+        if (!ExPlayer.TryGet(args.Sender, out var sender) || sender.IsHost)
+            return;
+        
+        Network.Prts?.CallCmdLogCommand(sender.UserId, string.Join(" ", args.Arguments.Array), args.Response);
+    }
+    
     private IEnumerator<float> InfoUpdateCoroutine()
     {
         while (true)

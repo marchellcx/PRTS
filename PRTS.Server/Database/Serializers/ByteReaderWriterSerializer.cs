@@ -1,3 +1,5 @@
+using System.Web;
+
 using NiveraAPI.IO.Serialization;
 
 using NiveraAPI.IO.Storage;
@@ -26,7 +28,7 @@ public class ByteReaderWriterSerializer<T> : StorageSerializer
         using (var writer = ByteWriter.Get())
         {
             writer.Write(castValue.Value);
-            return Convert.ToBase64String(writer.ToArray());
+            return HttpUtility.UrlEncode(writer.ToArray());
         }
     }
 
@@ -39,7 +41,8 @@ public class ByteReaderWriterSerializer<T> : StorageSerializer
     /// <exception cref="FormatException">Thrown when the provided data is not a valid Base64 encoded string.</exception>
     public override void Deserialize(string data, IStorageValue value)
     {
-        using (var reader = ByteReader.Get(Convert.FromBase64String(data)))
+        // using (var reader = ByteReader.Get(Convert.FromBase64String(data)))
+        using (var reader = ByteReader.Get(HttpUtility.UrlDecodeToBytes(data)))
             value.SetValue(reader.Read<T>()!);
     }
 }

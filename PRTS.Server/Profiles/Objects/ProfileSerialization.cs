@@ -1,7 +1,4 @@
-using NiveraAPI;
 using NiveraAPI.IO.Serialization;
-
-using NiveraAPI.Logs;
 using NiveraAPI.Pooling;
 
 using PRTS.Extensions;
@@ -13,13 +10,6 @@ namespace PRTS.Profiles.Objects;
 /// </summary>
 public static class ProfileSerialization
 {
-    private static volatile LogSink log = LogManager.GetSource("Profiles", "Serialization");
-
-    /// <summary>
-    /// Indicates whether to read rewards from the profile data during deserialization.
-    /// </summary>
-    public static bool ReadRewards = LibraryLoader.HasArgument("ProfileReadRewards");
-
     /// <summary>
     /// Deserializes a session from the provided byte reader.
     /// </summary>
@@ -29,18 +19,18 @@ public static class ProfileSerialization
     /// <returns>
     /// A <c>ProfileSession</c> object populated with the deserialized session data.
     /// </returns>
+    [Serializer]
     public static ProfileSession DeserializeSession(ByteReader reader)
     {
-        var session = new ProfileSession
-        {
-            Id = reader.ReadString(),
-            Started = reader.ReadDate(),
-            Ended = reader.ReadDate()
-        };
+        var session = new ProfileSession();
 
-        if (ReadRewards)
-            reader.ReadIntoConcurrentBag(session.Rewards);
-
+        try { session.Id = reader.ReadString(); } catch (Exception ex) { Utils.Error("ProfileIO", $"Failed to deserialize session (Total={reader.Count}; Position={reader.Position}) ID!:\n{ex}"); }
+        try { session.Started = reader.ReadDate(); } catch (Exception ex) { Utils.Error("ProfileIO", $"Failed to deserialize session (Total={reader.Count}; Position={reader.Position}) Started!:\n{ex}"); }
+        try { session.Ended = reader.ReadDate(); } catch (Exception ex) { Utils.Error("ProfileIO", $"Failed to deserialize session (Total={reader.Count}; Position={reader.Position}) Ended!:\n{ex}"); }
+        
+        try { reader.ReadIntoConcurrentBag(session.Rewards); } catch (Exception ex) { Utils.Error("ProfileIO", $"Failed to deserialize session (Total={reader.Count}; Position={reader.Position}) Rewards!:\n{ex}"); }
+            
+        try { session.Server = reader.ReadString(); } catch (Exception ex) { Utils.Error("ProfileIO", $"Failed to deserialize session (Total={reader.Count}; Position={reader.Position}) Server!:\n{ex}"); }
         return session;
     }
 
@@ -56,14 +46,14 @@ public static class ProfileSerialization
     /// <returns>
     /// The same <c>ProfileSession</c> object that was serialized.
     /// </returns>
+    [Serializer]
     public static void SerializeSession(ByteWriter writer, ProfileSession session)
     {
         writer.WriteString(session.Id);
         writer.WriteDate(session.Started);
-        writer.WriteDate(session.Ended);
-
-        if (ReadRewards)
-            writer.WriteConcurrentBag(session.Rewards);
+        writer.WriteDate(session.Ended);   
+        writer.WriteConcurrentBag(session.Rewards);    
+        writer.WriteString(session.Server);
     }
     
     /// <summary>
@@ -75,24 +65,22 @@ public static class ProfileSerialization
     /// <returns>
     /// A <c>ProfileInfo</c> object populated with the deserialized data.
     /// </returns>
-    public static ProfileInfo DeserializeProfile(ByteReader reader)
+    public static ProfileInfo? DeserializeProfile(ByteReader reader)
     {
-        var profile = new ProfileInfo
-        {
-            Id = reader.ReadString(),
-            UserId = reader.ReadString(),
-            DiscordId = reader.ReadUInt64(),
+        var profile = new ProfileInfo();
 
-            CreatedAt = reader.ReadDate(),
-            ModifiedAt = reader.ReadDate(),
-            LastLogin = reader.ReadDate()
-        };
+        try { profile.Id = reader.ReadString(); } catch (Exception ex) { Utils.Error("ProfileIO", $"Failed to deserialize profile (Total={reader.Count}; Position={reader.Position}) ID!:\n{ex}"); return null; }
+        try { profile.UserId = reader.ReadString(); } catch (Exception ex) { Utils.Error("ProfileIO", $"Failed to deserialize profile &1{profile.Id}&r (Total={reader.Count}; Position={reader.Position}) UserId!:\n{ex}"); return null; }
+        try { profile.DiscordId = reader.ReadUInt64(); } catch (Exception ex) { Utils.Error("ProfileIO", $"Failed to deserialize profile &1{profile.Id} / {profile.UserId}&r (Total={reader.Count}; Position={reader.Position}) DiscordId!:\n{ex}"); return null; }
+        try { profile.CreatedAt = reader.ReadDate(); } catch (Exception ex) { Utils.Error("ProfileIO", $"Failed to deserialize profile &1{profile.Id} / {profile.UserId}&r (Total={reader.Count}; Position={reader.Position}) CreatedAt!:\n{ex}"); return null; }
+        try { profile.ModifiedAt = reader.ReadDate(); } catch (Exception ex) { Utils.Error("ProfileIO", $"Failed to deserialize profile &1{profile.Id} / {profile.UserId}&r (Total={reader.Count}; Position={reader.Position}) ModifiedAt!:\n{ex}"); return null; }
+        try { profile.LastLogin = reader.ReadDate(); } catch (Exception ex) { Utils.Error("ProfileIO", $"Failed to deserialize profile &1{profile.Id} / {profile.UserId}&r (Total={reader.Count}; Position={reader.Position}) LastLogin!:\n{ex}"); return null; }
 
-        reader.ReadIntoConcurrentDictionary(profile.Sessions);
-        reader.ReadIntoConcurrentDictionary(profile.Nicknames);
-        reader.ReadIntoConcurrentDictionary(profile.Addresses);
-        reader.ReadIntoConcurrentDictionary(profile.CustomData);
-        reader.ReadIntoConcurrentDictionary(profile.PropertyValues);
+        try { reader.ReadIntoConcurrentDictionary(profile.Sessions); } catch (Exception ex) { Utils.Error("ProfileIO", $"Failed to deserialize profile &1{profile.Id} / {profile.UserId}&r (Total={reader.Count}; Position={reader.Position}) Sessions!:\n{ex}"); return null; }
+        try { reader.ReadIntoConcurrentDictionary(profile.Nicknames); } catch (Exception ex) { Utils.Error("ProfileIO", $"Failed to deserialize profile &1{profile.Id} / {profile.UserId}&r (Total={reader.Count}; Position={reader.Position}) Nicknames!:\n{ex}"); return null; }
+        try { reader.ReadIntoConcurrentDictionary(profile.Addresses); } catch (Exception ex) { Utils.Error("ProfileIO", $"Failed to deserialize profile &1{profile.Id} / {profile.UserId}&r (Total={reader.Count}; Position={reader.Position}) Addresses!:\n{ex}"); return null; }
+        try { reader.ReadIntoConcurrentDictionary(profile.CustomData); } catch (Exception ex) { Utils.Error("ProfileIO", $"Failed to deserialize profile &1{profile.Id} / {profile.UserId}&r (Total={reader.Count}; Position={reader.Position}) CustomData!:\n{ex}"); return null; }
+        try { reader.ReadIntoConcurrentDictionary(profile.PropertyValues); } catch (Exception ex) { Utils.Error("ProfileIO", $"Failed to deserialize profile &1{profile.Id} / {profile.UserId}&r (Total={reader.Count}; Position={reader.Position}) PropertyValues!:\n{ex}"); return null; }
 
         return profile;
     }
@@ -109,48 +97,46 @@ public static class ProfileSerialization
     /// <param name="includeProperties">
     /// A boolean value indicating whether to include the profile's properties in the serialization.
     /// </param>
-    public static void SerializeProfile(ByteWriter writer, ProfileInfo profile, bool includeProperties)
+    /// <param name="includeSessions">A boolean value indicating whether to include profile sessions.</param>
+    public static void SerializeProfile(ByteWriter writer, ProfileInfo profile)
     {
         writer.WriteString(profile.Id);
         writer.WriteString(profile.UserId);
         writer.WriteUInt64(profile.DiscordId);
-        
+
         writer.WriteDate(profile.CreatedAt);
         writer.WriteDate(profile.ModifiedAt);
         writer.WriteDate(profile.LastLogin);
-        
+
         writer.WriteConcurrentDictionary(profile.Sessions);
         writer.WriteConcurrentDictionary(profile.Nicknames);
         writer.WriteConcurrentDictionary(profile.Addresses);
         writer.WriteConcurrentDictionary(profile.CustomData);
 
-        if (includeProperties)
+        foreach (var kvp in profile.Properties)
         {
-            foreach (var kvp in profile.Properties)
+            if (!profile.PropertyValues.ContainsKey(kvp.Key) || kvp.Value.isDirty)
             {
-                if (!profile.PropertyValues.ContainsKey(kvp.Key) || kvp.Value.isDirty)
+                try
                 {
-                    try
+                    using (var propertyWriter = ObjectPool<ByteWriter>.Shared.Rent())
                     {
-                        using (var propertyWriter = ObjectPool<ByteWriter>.Shared.Rent())
-                        {
-                            propertyWriter.WriteString(kvp.Value.GetType().AssemblyQualifiedName!);
+                        propertyWriter.WriteString(kvp.Value.GetType().AssemblyQualifiedName!);
 
-                            kvp.Value.Write(propertyWriter);
+                        kvp.Value.Write(propertyWriter);
 
-                            profile.PropertyValues[kvp.Key] = propertyWriter.ToArray();
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        log.Error($"Error while saving profile property &3{kvp.Key}&r:\n{ex}");
-
-                        profile.PropertyValues.TryRemove(kvp.Key, out _);
+                        profile.PropertyValues[kvp.Key] = propertyWriter.ToArray();
                     }
                 }
-            }
+                catch (Exception ex)
+                {
+                    Utils.Error("ProfileIO", $"Error while saving profile property &3{kvp.Key}&r:\n{ex}");
 
-            writer.WriteConcurrentDictionary(profile.PropertyValues);
+                    profile.PropertyValues.TryRemove(kvp.Key, out _);
+                }
+            }
         }
+
+        writer.WriteConcurrentDictionary(profile.PropertyValues);
     }
 }

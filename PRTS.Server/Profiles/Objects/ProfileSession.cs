@@ -8,6 +8,7 @@ namespace PRTS.Profiles.Objects;
 public class ProfileSession
 {
     private volatile string id = string.Empty;
+    private volatile string server = string.Empty;
 
     /// <summary>
     /// The rewards associated with the session.
@@ -21,6 +22,15 @@ public class ProfileSession
     {
         get => id;
         set => id = value;
+    }
+
+    /// <summary>
+    /// The server associated with the profile session.
+    /// </summary>
+    public string Server
+    {
+        get => server;
+        set => server = value;
     }
 
     /// <summary>

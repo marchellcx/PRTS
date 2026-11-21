@@ -15,7 +15,7 @@ using PRTS.Discord.MessageCache;
 
 using PRTS.Profiles.Objects;
 using PRTS.Punishments.Objects;
-
+using PRTS.RoleSync;
 using PRTS.ScpSl.Modules.Reports;
 
 using PRTS.Staff;
@@ -78,6 +78,9 @@ public static class DbManager
             AssignStorages();
 
             LibraryUpdate.Register(Storage.SaveDirty);
+            
+            if (LibraryLoader.HasArgument("DbSaveAll"))
+                Storage.SaveAll();
         }
         catch (Exception ex)
         {
@@ -201,11 +204,11 @@ public static class DbManager
         
         ByteSerializer<ReportStatus>.Serialize = (writer, status) => writer.WriteByte((byte)status);
         ByteSerializer<ReportStatus>.Deserialize = reader => (ReportStatus)reader.ReadByte();
-        
-        ByteSerializer<ProfileInfo>.Serialize = (writer, profile) => ProfileSerialization.SerializeProfile(writer, profile, true); 
+
+        ByteSerializer<ProfileInfo>.Serialize = (writer, profile) => ProfileSerialization.SerializeProfile(writer, profile);
         ByteSerializer<ProfileInfo>.Deserialize = ProfileSerialization.DeserializeProfile;
         
-        ByteSerializer<ProfileSession>.Serialize = ProfileSerialization.SerializeSession;
+        ByteSerializer<ProfileSession>.Serialize = (writer, session) => ProfileSerialization.SerializeSession(writer, session);
         ByteSerializer<ProfileSession>.Deserialize = ProfileSerialization.DeserializeSession;
         
         ByteSerializer<PunishmentInfo>.Serialize = PunishmentSerialization.WritePunishmentInfo;
@@ -245,6 +248,24 @@ public static class DbManager
                 reader.ReadUInt64(),
                 reader.ReadUInt64(),
                 reader.ReadUInt64());
+        };
+        
+        ByteSerializer<RoleSyncRoles.RoleSyncInfo>.Serialize = (writer, role) =>
+        {
+            writer.WriteUInt64(role.RoleId);
+            writer.WriteString(role.GroupName);
+            writer.WriteArray(role.ApplicableServers);
+        };
+
+        ByteSerializer<RoleSyncRoles.RoleSyncInfo>.Deserialize = reader =>
+        {
+            var info = new RoleSyncRoles.RoleSyncInfo();
+
+            info.RoleId = reader.ReadUInt64();
+            info.GroupName = reader.ReadString();
+            info.ApplicableServers = reader.ReadArray<string>();
+            
+            return info;
         };
     }
 }

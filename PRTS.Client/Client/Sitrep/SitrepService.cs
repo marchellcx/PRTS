@@ -20,7 +20,7 @@ public static class SitrepService
     /// Gets or sets a dictionary that maps Sitrep events to their respective Discord channel aliases.
     /// </summary>
     [Config("sitrep", "event-specific-channels", "A dictionary mapping Sitrep events to their respective Discord channel aliases.")]
-    public static Dictionary<SitrepEvent, string> EventSpecificWebhooks { get; set; } = new()
+    public static Dictionary<SitrepEvent, string> EventSpecificChannels { get; set; } = new()
     {
         { SitrepEvent.WarheadStarted, string.Empty }
     };
@@ -29,7 +29,7 @@ public static class SitrepService
     /// Gets or sets a dictionary that maps Discord channel aliases to a list of Sitrep events.
     /// </summary>
     [Config("sitrep", "channel-events", "A dictionary mapping Discord channel aliases to a list of Sitrep events that should be triggered in that channel.")]
-    public static Dictionary<string, List<SitrepEvent>> WebhookEvents { get; set; } = new()
+    public static Dictionary<string, List<SitrepEvent>> ChannelEvents { get; set; } = new()
     {
         { "example", new() { SitrepEvent.WarheadStarted, SitrepEvent.WarheadStopped } }
     };
@@ -40,7 +40,7 @@ public static class SitrepService
     /// <param name="sitrepEvent">The Sitrep event for which the mapped Discord channel is being retrieved.</param>
     /// <param name="mappedChannel">The output parameter that will contain the associated Discord channel alias if found.</param>
     /// <returns>True if a Discord channel alias is successfully retrieved; otherwise, false.</returns>
-    public static bool TryGetWebhook(SitrepEvent sitrepEvent, out string mappedChannel)
+    public static bool TryGetChannel(SitrepEvent sitrepEvent, out string mappedChannel)
     {
         mappedChannel = null!;
 
@@ -61,7 +61,7 @@ public static class SitrepService
     public static bool TrySendEvent(SitrepEvent sitrepEvent, string message,
         Action<Dictionary<string, object>>? variableBuilder, bool removeTime = false)
     {
-        if (!TryGetWebhook(sitrepEvent, out var channel))
+        if (!TryGetChannel(sitrepEvent, out var channel))
             return false;       
 
         if (!removeTime)
@@ -96,7 +96,7 @@ public static class SitrepService
 
         foreach (var sitrepEvent in EnumUtils<SitrepEvent>.Values)
         {
-            if (EventSpecificWebhooks.TryGetValue(sitrepEvent, out var channelAlias))
+            if (EventSpecificChannels.TryGetValue(sitrepEvent, out var channelAlias))
             {
                 if (string.IsNullOrWhiteSpace(channelAlias))
                     continue;
@@ -107,7 +107,7 @@ public static class SitrepService
             }
             else
             {
-                foreach (var kvp in WebhookEvents)
+                foreach (var kvp in ChannelEvents)
                 {
                     if (kvp.Value.Contains(sitrepEvent))
                     {

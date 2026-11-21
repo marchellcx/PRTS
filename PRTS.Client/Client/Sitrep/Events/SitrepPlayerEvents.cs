@@ -2,11 +2,11 @@
 
 using LabApi.Events.Handlers;
 using LabApi.Events.Arguments.PlayerEvents;
-
+using LabApi.Features.Extensions;
 using LabExtended.API;
 using LabExtended.Core;
 using LabExtended.Events;
-
+using MapGeneration;
 using NiveraAPI.Extensions;
 using NiveraAPI.IO.Configs;
 
@@ -16,6 +16,10 @@ using PlayerRoles.PlayableScps.Scp939;
 using PlayerStatsSystem;
 
 using PRTS.Client.Levels.Rewards;
+using PRTS.Client.Sitrep.TeamKills;
+using PRTS.Client.Sitrep.TeamKills.Objects;
+using Respawning.Objectives;
+using UnityEngine;
 
 namespace PRTS.Client.Sitrep.Events;
 
@@ -198,6 +202,18 @@ public static class SitrepPlayerEvents
     }
 
     /// <summary>
+    /// The maximum distance within which rooms can be considered nearby.
+    /// </summary>
+    [Config("sitrep", "nearby-room-distance", "The maximum distance in which rooms can be considered nearby.")]
+    public static float NearbyRoomDistance { get; set; } = 20f;
+
+    /// <summary>
+    /// The maximum distance within which players can be considered nearby.
+    /// </summary>
+    [Config("sitrep", "nearby-player-distance", "The maximum distance in which players can be considered nearby.")]
+    public static float NearbyPlayerDistance { get; set; } = 20f;
+
+    /// <summary>
     /// A dictionary mapping player damage types to their corresponding translations.
     /// </summary>
     [Config("sitrep", "damage-translations", "A dictionary mapping player damage types to their corresponding translations.")]
@@ -265,13 +281,6 @@ public static class SitrepPlayerEvents
     /// </summary>
     [Config("sitrep", "message-player-enemykill", "The message to send a player kills an enemy.")]
     public static string PlayerEnemyKillMessage { get; set; } = "Player $Player.Nick killed enemy with $DamageType.";
-
-    /// <summary>
-    /// The message template used when a player kills a teammate, often displayed with
-    /// dynamic values such as the player's nickname and the type of damage used.
-    /// </summary>
-    [Config("sitrep", "message-player-teamkill", "The message to send a player kills a teammate.")]
-    public static string PlayerTeamKillMessage { get; set; } = "Player $Player.Nick killed teammate with $DamageType.";
 
     /// <summary>
     /// The message displayed when a player kills themselves in the game.
@@ -452,17 +461,68 @@ public static class SitrepPlayerEvents
         }
         else if (KillRewards.IsTeamKill(attackerRole, args.OldRole))
         {
-            SitrepService.TrySendEvent(SitrepEvent.PlayerTeamKill, PlayerTeamKillMessage, dict =>
+            if (TeamKillModule.Singleton != null && SitrepService.TryGetChannel(SitrepEvent.PlayerTeamKill, out var channelAlias))
             {
-                dict.AddPlayerVariables("Player", player);
-                dict.AddPlayerVariables("Attacker", attacker);
-                
-                dict["Player.Role"] = targetRole.ToString();
-                dict["Attacker.Role"] = attackerRole.ToString();
+                var tkInfo = new TeamKillInfo();
 
-                dict.Add("DamageName", damageName);
-                dict.Add("DamageAmount", damageAmount.ToString("0.00"));
-            });
+                tkInfo.ChannelAlias = channelAlias;
+
+                tkInfo.DamageName = damageName;
+                tkInfo.DamageAmount = damageAmount;
+
+                tkInfo.Attacker.Id = attacker.UserId;
+                tkInfo.Attacker.Position = args.OldPosition;
+                
+                tkInfo.Attacker.Role = attackerRole.GetFullName();
+                tkInfo.Attacker.RoleColor = attackerRole.GetRoleColor().ToHex();
+
+                tkInfo.Target.Id = player.UserId;
+                tkInfo.Target.Position = player.Position;
+                
+                tkInfo.Target.Role = args.OldRole.GetFullName();
+                tkInfo.Target.RoleColor = args.OldRole.GetRoleColor().ToHex();
+
+                if (player.IsDummy)
+                    tkInfo.Target.Id = attacker.UserId;
+
+                foreach (var other in ExPlayer.Players)
+                {
+                    if (other?.ReferenceHub == null)
+                        continue;
+
+                    if (!other.IsAlive)
+                        continue;
+
+                    if (other == player || other == attacker)
+                        continue;
+
+                    if (Vector3.Distance(other.Position, player.Position) <= NearbyPlayerDistance
+                        || Vector3.Distance(other.Position, args.OldPosition) <= NearbyPlayerDistance)
+                    {
+                        tkInfo.NearbyPlayers.Add(new TeamKillPlayer()
+                        {
+                            Id = other.UserId,
+
+                            Role = other.Role.Name,
+                            RoleColor = other.Role.Color.ToHex(),
+
+                            Position = other.Position
+                        });
+                    }
+                }
+
+                foreach (var room in RoomIdentifier.AllRoomIdentifiers)
+                {
+                    if (room != null &&
+                        (Vector3.Distance(room.WorldspaceBounds.ClosestPoint(attacker.Position), attacker.Position) <= NearbyRoomDistance
+                         || Vector3.Distance(room.WorldspaceBounds.ClosestPoint(args.OldPosition), args.OldPosition) <= NearbyRoomDistance))
+                    {
+                        tkInfo.NearbyRooms.Add(TeamKillRoom.ConvertRoom(room));
+                    }
+                }
+
+                TeamKillModule.Singleton.CallCmdPostTeamKill(tkInfo);
+            }
         }
         else
         {

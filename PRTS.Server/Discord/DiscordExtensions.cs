@@ -15,6 +15,7 @@ using PRTS.Staff;
 
 using System.Reflection;
 using System.Collections.ObjectModel;
+using PRTS.Main;
 
 namespace PRTS.Discord;
 
@@ -73,6 +74,77 @@ public static class DiscordExtensions
             return null;
 
         return permValue;
+    }
+
+    public static Embed LoadingEmbed(this EmbedBuilder embedBuilder, string message)
+    {
+        embedBuilder.WithColor(Color.Blue);
+        
+        if (!string.IsNullOrWhiteSpace(MainBotInstance.LoadingEmote))
+            embedBuilder.WithDescription($"{MainBotInstance.LoadingEmote} **| {message}**");
+        else
+            embedBuilder.WithDescription($":hourglass: **| {message}**");
+
+        if (MainBotInstance.Instance != null && MainBotInstance.Instance.Client != null)
+            embedBuilder.WithAuthor("PRTS", MainBotInstance.Instance.Client.CurrentUser.GetAvatarUrl());
+
+        embedBuilder.WithCurrentTimestamp();
+        return embedBuilder.Build();
+    }
+
+    /// <summary>
+    /// Creates an "OK" embed with the specified message and a green color.
+    /// </summary>
+    /// <param name="embedBuilder">The <see cref="EmbedBuilder"/> instance to modify.</param>
+    /// <param name="message">The message to include in the embed.</param>
+    /// <returns>The modified <see cref="EmbedBuilder"/> containing the "OK" embed.</returns>
+    public static Embed OkEmbed(this EmbedBuilder embedBuilder, string message)
+    {
+        embedBuilder.WithColor(Color.Green);
+        embedBuilder.WithDescription($":white_check_mark: **| {message}**");
+
+        if (MainBotInstance.Instance != null && MainBotInstance.Instance.Client != null)
+            embedBuilder.WithAuthor("PRTS", MainBotInstance.Instance.Client.CurrentUser.GetAvatarUrl());
+
+        embedBuilder.WithCurrentTimestamp();
+        return embedBuilder.Build();
+    }
+
+    /// <summary>
+    /// Creates an error-styled embed with the specified error message and a red color.
+    /// </summary>
+    /// <param name="embedBuilder">The <see cref="EmbedBuilder"/> instance to modify.</param>
+    /// <param name="error">The error message to display in the embed.</param>
+    /// <returns>The modified <see cref="EmbedBuilder"/> instance with the red error embed.</returns>
+    public static Embed ErrorEmbed(this EmbedBuilder embedBuilder, string error)
+    {
+        embedBuilder.WithColor(Color.Red);
+        embedBuilder.WithDescription($":x: **| {error}**");
+
+        if (MainBotInstance.Instance != null && MainBotInstance.Instance.Client != null)
+            embedBuilder.WithAuthor("PRTS", MainBotInstance.Instance.Client.CurrentUser.GetAvatarUrl());
+
+        embedBuilder.WithCurrentTimestamp();
+        return embedBuilder.Build();
+    }
+
+    /// <summary>
+    /// Sets the color and description of the <see cref="EmbedBuilder"/> instance based on the provided message and color.
+    /// </summary>
+    /// <param name="embedBuilder">The <see cref="EmbedBuilder"/> instance to modify.</param>
+    /// <param name="message">The message to set as the embed's description.</param>
+    /// <param name="color">The color to set for the embed's border.</param>
+    /// <returns>The modified <see cref="EmbedBuilder"/> instance.</returns>
+    public static Embed SimpleEmbed(this EmbedBuilder embedBuilder, string message, Color color)
+    {
+        embedBuilder.WithColor(color);
+        embedBuilder.WithDescription(message);
+
+        if (MainBotInstance.Instance != null && MainBotInstance.Instance.Client != null)
+            embedBuilder.WithAuthor("PRTS", MainBotInstance.Instance.Client.CurrentUser.GetAvatarUrl());
+
+        embedBuilder.WithCurrentTimestamp();
+        return embedBuilder.Build();
     }
 
     /// <summary>

@@ -5,6 +5,7 @@ using Discord;
 using Discord.WebSocket;
 
 using NiveraAPI.Console;
+using NiveraAPI.Extensions;
 using NiveraAPI.IO.Configs;
 
 using PRTS.Discord;
@@ -28,8 +29,26 @@ public class ScpSlBot : DiscordBot
         set => countUpdateInterval = value;
     }
 
+    /// <summary>
+    /// Gets or sets the formatting rules used for updating Discord channels with SCP:SL server information.
+    /// This property contains nested dictionaries where the outer dictionary keys represent format types
+    /// (e.g., player counts, status updates), and the inner dictionary keys are the IDs of the Discord channels
+    /// to be updated, associated with their respective formatting strings.
+    /// </summary>
+    [Config("scp-sl", "channel-update-formats", "Formats for updating channels in SCP:SL.")]
+    public static Dictionary<string, Dictionary<ulong, string>> ChannelUpdateFormats { get; set; } = new()
+    {
+        { "example", new()
+            {
+                { 0, "example-$CurCount-$MaxCount"}
+            }
+        }
+    };
+
     private volatile ScpSlServer? server;
+    
     private volatile ConcurrentQueue<KeyValuePair<ulong, string>> messages = new();
+    private volatile ConcurrentDictionary<ulong, string> channelUpdates = new();
 
     private volatile bool countUpdateRequested;
 
@@ -82,7 +101,11 @@ public class ScpSlBot : DiscordBot
     /// </summary>
     public virtual void OnServerConnected()
     {
-
+        if (ChannelUpdateFormats.TryGetValue(Server.ServerAlias, out var updateDict))
+        {
+            channelUpdates.Clear();
+            channelUpdates.AddRange(updateDict);
+        }
     }
     
     /// <summary>
@@ -138,6 +161,8 @@ public class ScpSlBot : DiscordBot
                         if (client.Activity == null || (client.Activity.Name != text && client.Activity.Details != text))
                             await client.SetCustomStatusAsync(text);
 
+                        await UpdateChannelsAsync();
+
                         countUpdateRequested = false;
                     }
                 }
@@ -152,6 +177,8 @@ public class ScpSlBot : DiscordBot
 
                         if (client.Activity == null || (client.Activity.Name != "Disconnected!" && client.Activity.Details != "Disconnected!"))
                             await client.SetCustomStatusAsync("Disconnected!");
+
+                        await UpdateChannelsAsync();
                     }
                 }
             }
@@ -164,11 +191,36 @@ public class ScpSlBot : DiscordBot
         }
     }
 
+    private async Task UpdateChannelsAsync()
+    {
+        foreach (var kvp in channelUpdates)
+        {
+            try
+            {
+                var channel = await Client.GetChannelAsync(kvp.Key);
+                
+                if (channel is not SocketGuildChannel socketGuildChannel)
+                    return;
+
+                var name = kvp.Value
+                        .Replace("$CurCount", (Server?.Players.Count ?? 0).ToString()
+                        .Replace("$MaxCount", (Server?.MaxPlayers ?? maxPlayerCount).ToString()));
+
+                if (socketGuildChannel.Name != name)
+                    await socketGuildChannel.ModifyAsync(x => x.Name = name);
+            }
+            catch
+            {
+                // ignored
+            }
+        }
+    }
+
     private async Task UpdateMessagesAsync(DiscordSocketClient client)
     {
         while (client.ConnectionState == ConnectionState.Connected)
         {
-            await Task.Delay(1000);
+            await Task.Delay(500);
 
             while (messages.TryDequeue(out var message))
             {

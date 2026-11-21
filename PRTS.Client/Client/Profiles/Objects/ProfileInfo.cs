@@ -78,6 +78,11 @@ public class ProfileInfo
     public ConcurrentDictionary<string, string> CustomData => customData;
 
     /// <summary>
+    /// Stores property values by name.
+    /// </summary>
+    public ConcurrentDictionary<string, byte[]> PropertyValues = new();
+
+    /// <summary>
     /// Retrieves the nickname associated with the profile, returning the first nickname
     /// if multiple are available, or a default value if no nicknames are set.
     /// </summary>
