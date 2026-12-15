@@ -442,10 +442,6 @@ public class LevelModule : PrtsModule
                 PlayerLevelReceived?.Invoke(player, newData);
             }
         }
-        else
-        {
-            ApiLog.Warn($"Received level change notification for unknown user ID &1{userId}&r");
-        }
     }
 
     private static void OnLeft(ExPlayer player)

@@ -20,6 +20,7 @@ using PRTS.Client.Sitrep.TeamKills;
 using PRTS.Client.Sitrep.TeamKills.Objects;
 using Respawning.Objectives;
 using UnityEngine;
+using PRTS.Client.Punishments;
 
 namespace PRTS.Client.Sitrep.Events;
 
@@ -332,9 +333,10 @@ public static class SitrepPlayerEvents
         PlayerEvents.Hurt += OnPlayerDamage;
         PlayerEvents.Death += OnPlayerDeath;
         PlayerEvents.ChangedRole += OnPlayerSpawned;
-        
+
         ExPlayerEvents.Left += OnPlayerLeft;
-        ExPlayerEvents.Verified += OnPlayerJoined;
+
+        PunishmentModule.PlayerVerified += OnPlayerJoined;
 
         ExRoundEvents.WaitingForPlayers += OnWaiting;
     }
@@ -471,13 +473,13 @@ public static class SitrepPlayerEvents
                 tkInfo.DamageAmount = damageAmount;
 
                 tkInfo.Attacker.Id = attacker.UserId;
-                tkInfo.Attacker.Position = args.OldPosition;
+                tkInfo.Attacker.Position = attacker.Position;
                 
                 tkInfo.Attacker.Role = attackerRole.GetFullName();
                 tkInfo.Attacker.RoleColor = attackerRole.GetRoleColor().ToHex();
 
                 tkInfo.Target.Id = player.UserId;
-                tkInfo.Target.Position = player.Position;
+                tkInfo.Target.Position = args.OldPosition;
                 
                 tkInfo.Target.Role = args.OldRole.GetFullName();
                 tkInfo.Target.RoleColor = args.OldRole.GetRoleColor().ToHex();
@@ -496,7 +498,7 @@ public static class SitrepPlayerEvents
                     if (other == player || other == attacker)
                         continue;
 
-                    if (Vector3.Distance(other.Position, player.Position) <= NearbyPlayerDistance
+                    if (Vector3.Distance(other.Position, attacker.Position) <= NearbyPlayerDistance
                         || Vector3.Distance(other.Position, args.OldPosition) <= NearbyPlayerDistance)
                     {
                         tkInfo.NearbyPlayers.Add(new TeamKillPlayer()

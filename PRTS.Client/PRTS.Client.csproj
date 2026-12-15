@@ -26,50 +26,83 @@
       <Reference Include="0LabExtended">
         <HintPath>$(PLUGIN_REFS)\0LabExtended.dll</HintPath>
       </Reference>
-      <Reference Include="Assembly-CSharp">
-        <HintPath>$(PLUGIN_REFS)\Assembly-CSharp-Publicized.dll</HintPath>
-      </Reference>
-      <Reference Include="Assembly-CSharp-firstpass">
-        <HintPath>$(PLUGIN_REFS)\Assembly-CSharp-firstpass-Publicized.dll</HintPath>
-      </Reference>
-      <Reference Include="CommandSystem.Core">
-        <HintPath>$(PLUGIN_REFS)\CommandSystem.Core.dll</HintPath>
-      </Reference>
-      <Reference Include="LabApi">
-        <HintPath>$(PLUGIN_REFS)\LabApi-Publicized.dll</HintPath>
-      </Reference>
-      <Reference Include="Mirror">
-        <HintPath>$(PLUGIN_REFS)\Mirror-Publicized.dll</HintPath>
-      </Reference>
       <Reference Include="NiveraAPI">
         <HintPath>$(PLUGIN_REFS)\NiveraAPI.dll</HintPath>
       </Reference>
       <Reference Include="NiveraAPI.ScpSl">
         <HintPath>$(PLUGIN_REFS)\NiveraAPI.ScpSl.dll</HintPath>
       </Reference>
-      <Reference Include="NorthwoodLib">
-        <HintPath>$(PLUGIN_REFS)\NorthwoodLib-Publicized.dll</HintPath>
-      </Reference>
       <Reference Include="ObscurisCore">
         <HintPath>$(PLUGIN_REFS)\ObscurisCore.dll</HintPath>
-      </Reference>
-      <Reference Include="Pooling">
-        <HintPath>$(PLUGIN_REFS)\Pooling-Publicized.dll</HintPath>
-      </Reference>
-      <Reference Include="Snake">
-        <HintPath>$(PLUGIN_REFS)\Snake-Publicized.dll</HintPath>
       </Reference>
       <Reference Include="System.Net.Http">
         <HintPath>$(PLUGIN_REFS)\System.Net.Http.dll</HintPath>
       </Reference>
+      <Reference Include="Assembly-CSharp">
+        <HintPath>$(LABEX_REFERENCES)\Assembly-CSharp-Publicized.dll</HintPath>
+      </Reference>
+      <Reference Include="Assembly-CSharp-firstpass">
+        <HintPath>$(LABEX_REFERENCES)\Assembly-CSharp-firstpass-Publicized.dll</HintPath>
+      </Reference>
+      <Reference Include="DigitalDust">
+        <HintPath>$(LABEX_REFERENCES)\DigitalDust-Publicized.dll</HintPath>
+      </Reference>
+      <Reference Include="CommandSystem.Core">
+        <HintPath>$(LABEX_REFERENCES)\CommandSystem.Core.dll</HintPath>
+      </Reference>
+      <Reference Include="LabApi">
+        <HintPath>$(LABEX_REFERENCES)\LabApi-Publicized.dll</HintPath>
+      </Reference>
+      <Reference Include="Mirror">
+        <HintPath>$(LABEX_REFERENCES)\Mirror-Publicized.dll</HintPath>
+      </Reference>
+      <Reference Include="LiteNetLib4Mirror">
+        <HintPath>$(LABEX_REFERENCES)\LiteNetLib4Mirror-Publicized.dll</HintPath>
+      </Reference>
+      <Reference Include="NorthwoodLib">
+        <HintPath>$(LABEX_REFERENCES)\NorthwoodLib-Publicized.dll</HintPath>
+      </Reference>
+      <Reference Include="Northwood.Centrals">
+        <HintPath>$(LABEX_REFERENCES)\Northwood.Centrals-Publicized.dll</HintPath>
+      </Reference>
+      <Reference Include="Northwood.SCPSL">
+        <HintPath>$(LABEX_REFERENCES)\Northwood.SCPSL-Publicized.dll</HintPath>
+      </Reference>
+      <Reference Include="Northwood.Snake">
+        <HintPath>$(LABEX_REFERENCES)\Northwood.Snake-Publicized.dll</HintPath>
+      </Reference>
+      <Reference Include="Northwood.UnityTools">
+        <HintPath>$(LABEX_REFERENCES)\Northwood.UnityTools-Publicized.dll</HintPath>
+      </Reference>
+      <Reference Include="Northwood.Versioning">
+        <HintPath>$(LABEX_REFERENCES)\Northwood.Versioning-Publicized.dll</HintPath>
+      </Reference>
+      <Reference Include="Pooling">
+        <HintPath>$(LABEX_REFERENCES)\Pooling-Publicized.dll</HintPath>
+      </Reference>
+      <Reference Include="Unity.TextMeshPro">
+        <HintPath>$(LABEX_REFERENCES)\Unity.TextMeshPro.dll</HintPath>
+      </Reference>
       <Reference Include="UnityEngine">
-        <HintPath>$(PLUGIN_REFS)\UnityEngine.dll</HintPath>
+        <HintPath>$(LABEX_REFERENCES)\UnityEngine.dll</HintPath>
+      </Reference>
+      <Reference Include="UnityEngine.AnimationModule">
+        <HintPath>$(LABEX_REFERENCES)\UnityEngine.AnimationModule.dll</HintPath>
+      </Reference>
+      <Reference Include="UnityEngine.AudioModule">
+        <HintPath>$(LABEX_REFERENCES)\UnityEngine.AudioModule.dll</HintPath>
       </Reference>
       <Reference Include="UnityEngine.CoreModule">
-        <HintPath>$(PLUGIN_REFS)\UnityEngine.CoreModule.dll</HintPath>
+        <HintPath>$(LABEX_REFERENCES)\UnityEngine.CoreModule.dll</HintPath>
+      </Reference>
+      <Reference Include="UnityEngine.ImageConversionModule">
+        <HintPath>$(LABEX_REFERENCES)\UnityEngine.ImageConversionModule.dll</HintPath>
       </Reference>
       <Reference Include="UnityEngine.PhysicsModule">
-        <HintPath>$(PLUGIN_REFS)\UnityEngine.PhysicsModule.dll</HintPath>
+        <HintPath>$(LABEX_REFERENCES)\UnityEngine.PhysicsModule.dll</HintPath>
+      </Reference>
+      <Reference Include="UnityEngine.UI">
+        <HintPath>$(LABEX_REFERENCES)\UnityEngine.UI.dll</HintPath>
       </Reference>
       <Reference Include="UnityEngine.UnityWebRequestAssetBundleModule">
         <HintPath>$(PLUGIN_REFS)\UnityEngine.UnityWebRequestAssetBundleModule.dll</HintPath>
@@ -86,8 +119,11 @@
       <Reference Include="UnityEngine.UnityWebRequestWWWModule">
         <HintPath>$(PLUGIN_REFS)\UnityEngine.UnityWebRequestWWWModule.dll</HintPath>
       </Reference>
+      <Reference Include="Utf8Json">
+        <HintPath>$(LABEX_REFERENCES)\Utf8Json.dll</HintPath>
+      </Reference>
       <Reference Include="YamlDotNet">
-        <HintPath>$(PLUGIN_REFS)\YamlDotNet.dll</HintPath>
+        <HintPath>$(LABEX_REFERENCES)\YamlDotNet.dll</HintPath>
       </Reference>
     </ItemGroup>
 

@@ -1,4 +1,5 @@
-﻿using LabExtended.API;
+﻿using InventorySystem.Items;
+using LabExtended.API;
 
 using NiveraAPI.IO.Configs;
 

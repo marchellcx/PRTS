@@ -13,6 +13,7 @@ using PRTS.Client.Punishments.Enums;
 using PRTS.Client.Punishments.Objects;
 
 using PRTS.Extensions;
+using MEC;
 
 namespace PRTS.Client.Punishments;
 
@@ -394,12 +395,12 @@ public class PunishmentModule : PrtsModule
         }
     }
 
-    private static void OnPlayerVerified(ExPlayer player)
+    private static void VerifyPlayer(ExPlayer player)
     {
         if (player.IsNorthwoodStaff)
         {
             ApiLog.Info($"Verified &3northwood staff&r player {player.ToLogString()}");
-            
+
             PlayerVerified?.Invoke(player);
         }
         else
@@ -415,7 +416,7 @@ public class PunishmentModule : PrtsModule
                             player.Kick($"\n<b><color=red>[PRTS]</color></b>\n" +
                                         $"<b>Máš aktivní <color=red>PERMANENTNÍ BAN</color> na tomto serveru</b>!\n" +
                                         $"<color=yellow><b>{permanentBan.Reason}</b></color>");
-                            
+
                             ApiLog.Info($"Kicked &1permanently&r &3banned&r player {player.ToLogString()}: &3{permanentBan.Id}&r");
                         }
                         else
@@ -428,7 +429,7 @@ public class PunishmentModule : PrtsModule
                                         $"<b>Máš aktivní <color=red>BAN</color> na tomto serveru</b>!\n" +
                                         $"<color=yellow><b>{mostRecent.Reason}</b></color>\n" +
                                         $"Ban expiruje <b><color=red>{mostRecent.ExpiresAt.ToLocalTime().ToVeCzechString()}</color></b>!");
-                            
+
                             ApiLog.Info($"Kicked &3banned&r player {player.ToLogString()}: &3{mostRecent.Id}&r");
                         }
                     }
@@ -438,12 +439,12 @@ public class PunishmentModule : PrtsModule
                         {
                             player.Mute(false);
                             player.IntercomMute(false);
-                            
-                            player.SendAlert(AlertType.Warn, 10f, "Mute", 
+
+                            player.SendAlert(AlertType.Warn, 10f, "Mute",
                                 $"Máš aktivní <color=yellow>mute</color>\n" +
                                 $"<color=red>{mute.Reason}</color>\n" +
                                 $"{(mute.IsPermanent ? "<color=red>PERMANENTNÍ</color>" : $"Expiruje <b><color=red>{mute.ExpiresAt.ToLocalTime().ToVeCzechString()}</color></b>!)")}");
-                            
+
                             ApiLog.Info($"Muted player {player.ToLogString()}: &3{string.Join("&r, &3", list.Select(x => x.Id))}&r");
                         }
                         else
@@ -451,7 +452,7 @@ public class PunishmentModule : PrtsModule
                             player.Unmute(true);
                             player.IntercomUnmute(true);
                         }
-                        
+
                         PlayerVerified?.Invoke(player);
                     }
                 });
@@ -461,5 +462,29 @@ public class PunishmentModule : PrtsModule
                 ApiLog.Warn("Punishment module not initialized!");
             }
         }
+    }
+
+    private static IEnumerator<float> AwaitUserIdChange(ExPlayer player)
+    {
+        while (true)
+        {
+            if (player?.ReferenceHub == null)
+                yield break;
+
+            if (string.IsNullOrEmpty(player.UserId) || player.ReferenceHub.IsExcludedFromGameplay)
+            {
+                yield return Timing.WaitForOneFrame;
+            }
+            else
+            {
+                VerifyPlayer(player);
+                yield break;
+            }
+        }
+    }
+
+    private static void OnPlayerVerified(ExPlayer player)
+    {
+        Timing.RunCoroutine(AwaitUserIdChange(player));
     }
 }

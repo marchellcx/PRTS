@@ -31,6 +31,9 @@ namespace PRTS.Discord;
 /// </summary>
 public class DiscordBot : ServiceCollection
 {
+    /// <summary>
+    /// Initializes static members of the <see cref="DiscordBot"/> class.
+    /// </summary>
     static DiscordBot()
     {
         ByteSerializer<CachedDiscordMessage>.Serialize = (writer, msg) =>

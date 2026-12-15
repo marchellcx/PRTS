@@ -9,18 +9,32 @@ using PRTS.Core.Attributes;
 
 using PRTS.Main;
 using PRTS.ScpSl;
+using Discord;
 
 namespace PRTS.Reels;
 
+/// <summary>
+/// Manages the processing and posting of queued reel URLs to a configured Discord channel.
+/// </summary>
+/// <remarks>Loads reel delivery settings from configuration and uses the configured embed provider.</remarks>
 public static class ReelsManager
 {
     private static volatile LogSink log = LogManager.GetSource("Reels", "Manager");
     
-    public static volatile ConcurrentQueue<string> ReelsQueue = new();
+    /// <summary>
+    /// Gets or sets the thread-safe queue of reel identifiers.
+    /// </summary>
+    public static volatile ConcurrentQueue<(string Sender, string Url)> ReelsQueue = new();
 
+    /// <summary>
+    /// Gets or sets the alias of the channel where reels are posted.
+    /// </summary>
     [Config("reels", "channel", "The alias of the channel to post reels to.")]
     public static volatile string ChannelAlias = "reels";
     
+    /// <summary>
+    /// Gets or sets the provider used for reels.
+    /// </summary>
     [Config("reels", "provider", "The provider to use for reels.")]
     public static volatile string EmbedProvider = "kkinstagram";
 
@@ -28,7 +42,7 @@ public static class ReelsManager
     private static void Initialize()
     {
         log.Info("Initializing reels manager...");
-        
+
         Network.RestServer.AddRoute(new ReelsWebhook());
 
         Task.Run(UpdateAsync);
@@ -59,10 +73,9 @@ public static class ReelsManager
                 if (MainBotInstance.Instance.Client == null)
                     continue;
 
-                if (ReelsQueue.TryDequeue(out var reelUrl))
+                if (ReelsQueue.TryDequeue(out var reel))
                 {
-                    reelUrl = reelUrl.Replace("instagram", EmbedProvider);
-                    
+                    var url = reel.Url.Replace("instagram", EmbedProvider);        
                     var channel = await MainBotInstance.Instance.Client.GetChannelAsync(channelId);
 
                     if (channel is not SocketTextChannel textChannel)
@@ -71,7 +84,10 @@ public static class ReelsManager
                         continue;
                     }
 
-                    await textChannel.SendMessageAsync(reelUrl);
+                    if (!string.IsNullOrEmpty(reel.Sender))
+                        await textChannel.SendMessageAsync($"**{reel.Sender}**: {url}", allowedMentions: AllowedMentions.None);
+                    else
+                        await textChannel.SendMessageAsync(url);
                 }
             }
             catch (Exception ex)
